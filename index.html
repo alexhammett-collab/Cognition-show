@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cognition | The AI Platform for Software Engineering</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #050507;
+      --bg-subtle: #0f0f14;
+      --text: #f0f0f5;
+      --text-muted: #8a8a9a;
+      --accent: #60a5fa;
+      --accent2: #c084fc;
+      --accent3: #34d399;
+      --gold: #e2c882;
+      --gradient: linear-gradient(135deg, #60a5fa 0%, #c084fc 40%, #e2c882 100%);
+      --gradient-subtle: linear-gradient(135deg, rgba(96,165,250,0.15), rgba(192,132,252,0.15), rgba(226,200,130,0.15));
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Noise texture ── */
+    .noise {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      opacity: 0.035;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 200px 200px;
+    }
+
+    /* ── Grid background ── */
+    .grid-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+      background-size: 80px 80px;
+      mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 20%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 20%, transparent 100%);
+    }
+
+    /* ── Glow orbs ── */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(150px);
+      opacity: 0.18;
+      z-index: 0;
+      animation: orbFloat 16s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 700px; height: 700px; background: var(--accent); top: -15%; left: -8%; animation-delay: 0s; }
+    .orb-2 { width: 600px; height: 600px; background: var(--accent2); bottom: -15%; right: -8%; animation-delay: -5s; }
+    .orb-3 { width: 500px; height: 500px; background: var(--gold); top: 35%; left: 55%; animation-delay: -10s; opacity: 0.1; }
+
+    @keyframes orbFloat {
+      0%   { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(50px, -40px) scale(1.2); }
+    }
+
+    /* ── Horizontal light sweep ── */
+    .light-sweep {
+      position: fixed;
+      top: 0; left: -100%; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(226,200,130,0.4), transparent);
+      z-index: 2;
+      animation: sweep 6s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes sweep {
+      0%   { left: -100%; }
+      50%  { left: 100%; }
+      100% { left: -100%; }
+    }
+
+    /* ── Slides container ── */
+    .slides {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100vh;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 5rem 6rem;
+      opacity: 0;
+      transform: translateY(24px) scale(0.99);
+      transition: opacity 1s cubic-bezier(.16,1,.3,1), transform 1s cubic-bezier(.16,1,.3,1);
+      pointer-events: none;
+    }
+    .slide.active {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+    .slide.active .eyebrow      { animation: staggerIn 0.7s 0.1s both; }
+    .slide.active h1,
+    .slide.active h2             { animation: staggerIn 0.7s 0.2s both; }
+    .slide.active .subtitle      { animation: staggerIn 0.7s 0.35s both; }
+    .slide.active .cta-banner,
+    .slide.active .use-cases,
+    .slide.active .surface-grid,
+    .slide.active .workflow,
+    .slide.active .stats-row,
+    .slide.active .integrations  { animation: staggerIn 0.7s 0.5s both; }
+
+    @keyframes staggerIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Top bar ── */
+    .topbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2rem 3.5rem;
+      background: linear-gradient(to bottom, rgba(5,5,7,0.8), transparent);
+    }
+
+    .logo {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      background: var(--gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .logo-sub {
+      font-size: 0.8rem;
+      font-weight: 400;
+      color: var(--text-muted);
+      margin-left: 1rem;
+      letter-spacing: 0.02em;
+    }
+
+    .nav-dots {
+      display: flex;
+      gap: 0.6rem;
+    }
+    .nav-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.1);
+      cursor: pointer;
+      transition: all 0.4s cubic-bezier(.16,1,.3,1);
+    }
+    .nav-dot.active {
+      background: var(--gold);
+      box-shadow: 0 0 16px rgba(226,200,130,0.4);
+      transform: scale(1.4);
+    }
+
+    /* ── Typography ── */
+    .eyebrow {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.25em;
+      color: var(--gold);
+      margin-bottom: 1.75rem;
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .eyebrow::before,
+    .eyebrow::after {
+      content: '';
+      width: 32px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold));
+    }
+    .eyebrow::after {
+      background: linear-gradient(90deg, var(--gold), transparent);
+    }
+
+    h1 {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: clamp(3.2rem, 5.5vw, 5.5rem);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      max-width: 1100px;
+      margin-bottom: 1.75rem;
+    }
+
+    h2 {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: clamp(2.4rem, 4.2vw, 4.2rem);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      max-width: 1000px;
+      margin-bottom: 1.75rem;
+    }
+
+    .subtitle {
+      font-size: clamp(1.05rem, 1.5vw, 1.4rem);
+      font-weight: 300;
+      color: var(--text-muted);
+      max-width: 660px;
+      line-height: 1.7;
+      margin-bottom: 2rem;
+      letter-spacing: 0.01em;
+    }
+
+    .gradient-text {
+      background: var(--gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Stat cards ── */
+    .stats-row {
+      display: flex;
+      gap: 2rem;
+      margin-top: 2rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .stat-card {
+      background: rgba(255,255,255,0.025);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 1.25rem;
+      padding: 2rem 2.5rem;
+      text-align: center;
+      min-width: 185px;
+      backdrop-filter: blur(20px);
+      transition: all 0.4s cubic-bezier(.16,1,.3,1);
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--gradient-subtle);
+      opacity: 0;
+      transition: opacity 0.4s;
+      border-radius: 1.25rem;
+    }
+    .stat-card:hover::after { opacity: 1; }
+    .stat-card:hover {
+      transform: translateY(-6px);
+      border-color: rgba(255,255,255,0.12);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+    .stat-card > * { position: relative; z-index: 1; }
+    .stat-number {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 3.2rem;
+      font-weight: 700;
+      line-height: 1;
+      margin-bottom: 0.5rem;
+    }
+    .stat-label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    /* ── Surface cards ── */
+    .surface-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.25rem;
+      margin-top: 2rem;
+      max-width: 1200px;
+      width: 100%;
+    }
+    .surface-card {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 1.25rem;
+      padding: 2.25rem;
+      text-align: left;
+      backdrop-filter: blur(20px);
+      transition: all 0.4s cubic-bezier(.16,1,.3,1);
+      position: relative;
+      overflow: hidden;
+    }
+    .surface-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+    }
+    .surface-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--gradient-subtle);
+      opacity: 0;
+      transition: opacity 0.4s;
+      border-radius: 1.25rem;
+    }
+    .surface-card:hover::after { opacity: 1; }
+    .surface-card:nth-child(1)::before { background: linear-gradient(90deg, var(--accent), transparent); }
+    .surface-card:nth-child(2)::before { background: linear-gradient(90deg, var(--accent2), transparent); }
+    .surface-card:nth-child(3)::before { background: linear-gradient(90deg, var(--gold), transparent); }
+
+    .surface-card:hover {
+      transform: translateY(-6px);
+      border-color: rgba(255,255,255,0.1);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+    .surface-card > * { position: relative; z-index: 1; }
+    .surface-icon {
+      font-size: 1.75rem;
+      margin-bottom: 1rem;
+    }
+    .surface-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 1.3rem;
+      font-weight: 600;
+      margin-bottom: 0.6rem;
+    }
+    .surface-desc {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    /* ── Use case pills ── */
+    .use-cases {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      justify-content: center;
+      margin-top: 2rem;
+      max-width: 900px;
+    }
+    .pill {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 100px;
+      padding: 0.6rem 1.4rem;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      transition: all 0.35s cubic-bezier(.16,1,.3,1);
+      backdrop-filter: blur(8px);
+    }
+    .pill:hover {
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      border-color: rgba(255,255,255,0.15);
+      transform: translateY(-2px);
+    }
+
+    /* ── Integration row ── */
+    .integrations {
+      display: flex;
+      gap: 1.5rem;
+      margin-top: 2.5rem;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .integration-badge {
+      background: rgba(255,255,255,0.025);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 100px;
+      padding: 0.65rem 1.4rem;
+      font-size: 0.88rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--text-muted);
+      backdrop-filter: blur(8px);
+      transition: all 0.3s;
+    }
+    .integration-badge:hover {
+      border-color: rgba(255,255,255,0.12);
+      color: var(--text);
+    }
+    .integration-badge span {
+      font-size: 1.1rem;
+    }
+
+    /* ── Bottom bar / progress ── */
+    .bottom-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      z-index: 10;
+      padding: 1.5rem 3.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: linear-gradient(to top, rgba(5,5,7,0.8), transparent);
+    }
+    .bottom-left {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 400;
+      letter-spacing: 0.04em;
+    }
+    .progress-bar {
+      height: 2px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 4px;
+      width: 180px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--gradient);
+      border-radius: 4px;
+      width: 0%;
+      transition: width 0.1s linear;
+    }
+
+    /* ── Logo image ── */
+    .logo-img {
+      height: 32px;
+      width: auto;
+      filter: invert(1);
+      opacity: 0.9;
+    }
+
+    .lockup-img {
+      height: 48px;
+      width: auto;
+      opacity: 1;
+      filter: drop-shadow(0 0 20px rgba(226,200,130,0.15));
+    }
+
+    .hero-logo {
+      width: 130px;
+      height: 130px;
+      object-fit: contain;
+      filter: invert(1);
+      animation: logoFloat 5s ease-in-out infinite;
+      position: relative;
+    }
+    .hero-logo-wrap {
+      position: relative;
+      margin-bottom: 2.5rem;
+    }
+    .hero-logo-ring {
+      position: absolute;
+      inset: -20px;
+      border-radius: 50%;
+      border: 1.5px solid transparent;
+      background: conic-gradient(from 0deg, var(--accent), var(--accent2), var(--gold), var(--accent)) border-box;
+      -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+      mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      animation: spin 6s linear infinite;
+    }
+    .hero-logo-glow {
+      position: absolute;
+      inset: -40px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(226,200,130,0.08), transparent 70%);
+      animation: glowPulse 4s ease-in-out infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes logoFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+    @keyframes glowPulse {
+      0%, 100% { opacity: 0.5; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.08); }
+    }
+
+    /* ── CTA pulse ── */
+    .cta-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+      background: rgba(226, 200, 130, 0.06);
+      border: 1px solid rgba(226, 200, 130, 0.2);
+      border-radius: 100px;
+      padding: 1rem 2.25rem;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--gold);
+      margin-top: 2rem;
+      animation: pulse 3s ease-in-out infinite;
+      letter-spacing: 0.01em;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(226,200,130,0.15); }
+      50% { box-shadow: 0 0 0 16px rgba(226,200,130,0); }
+    }
+
+    /* ── Workflow visual ── */
+    .workflow {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-top: 2.5rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .wf-step {
+      background: rgba(255,255,255,0.025);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 1rem;
+      padding: 1.1rem 1.6rem;
+      text-align: center;
+      min-width: 135px;
+      backdrop-filter: blur(12px);
+      transition: all 0.3s;
+    }
+    .wf-step:hover {
+      transform: translateY(-4px);
+      border-color: rgba(255,255,255,0.12);
+    }
+    .wf-step-icon {
+      font-size: 1.4rem;
+      margin-bottom: 0.5rem;
+    }
+    .wf-step-label {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .wf-step-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+    }
+    .wf-arrow {
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      opacity: 0.25;
+    }
+
+    /* ── Logo showcase grid ── */
+    .logo-showcase {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2rem;
+      margin-top: 3rem;
+      max-width: 960px;
+      width: 100%;
+    }
+    .logo-cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 1.25rem;
+      padding: 2rem 2.5rem;
+      transition: all 0.4s cubic-bezier(.16,1,.3,1);
+      position: relative;
+      overflow: hidden;
+      min-height: 100px;
+    }
+    .logo-cell:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+    .logo-cell svg,
+    .logo-cell img {
+      position: relative;
+      z-index: 1;
+      max-height: 44px;
+      width: auto;
+      max-width: 200px;
+      opacity: 1;
+      transition: transform 0.3s;
+    }
+    .logo-cell:hover svg,
+    .logo-cell:hover img {
+      transform: scale(1.05);
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      .surface-grid { grid-template-columns: 1fr; }
+      .slide { padding: 3rem 2rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Background effects -->
+  <div class="noise"></div>
+  <div class="grid-bg"></div>
+  <div class="light-sweep"></div>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+
+  <!-- Top bar -->
+  <div class="topbar">
+    <div style="display:flex;align-items:center;">
+      <img src="cognition-lockup.png" alt="Cognition" class="lockup-img" />
+    </div>
+    <div class="nav-dots" id="navDots"></div>
+  </div>
+
+  <!-- Slides -->
+  <div class="slides" id="slides">
+
+    <!-- SLIDE 0 — Hero -->
+    <div class="slide" data-duration="8000">
+      <div class="hero-logo-wrap">
+        <div class="hero-logo-glow"></div>
+        <img src="cognition-logo.jpg" alt="Cognition" class="hero-logo" />
+        <div class="hero-logo-ring"></div>
+      </div>
+      <div class="eyebrow">The Applied AI Lab</div>
+      <h1>We Build <span class="gradient-text">AI&nbsp;Software&nbsp;Engineers</span></h1>
+      <p class="subtitle">
+        Autonomous AI teammates that plan, code, test, debug, and deploy software. Your engineering team ships faster, at a fraction of the cost.
+      </p>
+      <div class="cta-banner">
+        <span>⚡</span> Talk to us at the stand for a live demo
+      </div>
+    </div>
+
+    <!-- SLIDE 1 — The Problem -->
+    <div class="slide" data-duration="7000">
+      <div class="eyebrow">The Problem</div>
+      <h2>Engineering Bottlenecks Are Slowing Down Every Business</h2>
+      <p class="subtitle">
+        Engineering capacity never keeps up. Migrations stall. Backlogs grow. Developers spend 60%+ of their time on repetitive, low-impact work instead of building what matters.
+      </p>
+      <div class="use-cases">
+        <div class="pill">🐌 Slow legacy modernization</div>
+        <div class="pill">📋 Infinite ticket backlogs</div>
+        <div class="pill">🔒 Unpatched security vulnerabilities</div>
+        <div class="pill">🧪 Inadequate test coverage</div>
+        <div class="pill">💸 Spiralling engineering costs</div>
+        <div class="pill">🔄 Never-ending framework migrations</div>
+      </div>
+    </div>
+
+    <!-- SLIDE 2 — The Platform -->
+    <div class="slide" data-duration="9000">
+      <div class="eyebrow">The Cognition Platform</div>
+      <h2>One Platform. <span class="gradient-text">Every Surface.</span></h2>
+      <p class="subtitle">
+        AI that works where your engineers work. In the IDE. In the cloud. Across every tool.
+      </p>
+      <div class="surface-grid">
+        <div class="surface-card">
+          <div class="surface-icon">🖥️</div>
+          <div class="surface-title" style="color:var(--accent)">Devin Desktop</div>
+          <div class="surface-desc">The agentic IDE for local development. Cascade understands your entire codebase and assists in real time.</div>
+        </div>
+        <div class="surface-card">
+          <div class="surface-icon">☁️</div>
+          <div class="surface-title" style="color:var(--accent2)">Devin Cloud</div>
+          <div class="surface-desc">The autonomous AI engineer that plans, codes, tests, and deploys in the cloud. Works while you sleep.</div>
+        </div>
+        <div class="surface-card">
+          <div class="surface-icon">💻</div>
+          <div class="surface-title" style="color:var(--gold)">Devin CLI</div>
+          <div class="surface-desc">Command line interface for power users. Integrate Devin into your scripts, CI/CD, and automation workflows.</div>
+        </div>
+        <div class="surface-card">
+          <div class="surface-icon">🔗</div>
+          <div class="surface-title" style="color:var(--accent3)">Integrations</div>
+          <div class="surface-desc">Works where your team works. Slack, Teams, Jira, GitHub, Azure. No context switching required.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 3 — How it works -->
+    <div class="slide" data-duration="8000">
+      <div class="eyebrow">How It Works</div>
+      <h2>Plan Locally. <span class="gradient-text">Delegate to the Cloud.</span></h2>
+      <p class="subtitle">
+        Local agents make you faster. Cloud agents do the work while you're away. The entire loop from plan to PR, in one place.
+      </p>
+      <div class="workflow">
+        <div class="wf-step">
+          <div class="wf-step-icon">🧠</div>
+          <div class="wf-step-label">Plan</div>
+          <div class="wf-step-sub">In Devin Desktop</div>
+        </div>
+        <div class="wf-arrow">→</div>
+        <div class="wf-step">
+          <div class="wf-step-icon">📤</div>
+          <div class="wf-step-label">Delegate</div>
+          <div class="wf-step-sub">Send to Devin</div>
+        </div>
+        <div class="wf-arrow">→</div>
+        <div class="wf-step">
+          <div class="wf-step-icon">⚙️</div>
+          <div class="wf-step-label">Execute</div>
+          <div class="wf-step-sub">Autonomous</div>
+        </div>
+        <div class="wf-arrow">→</div>
+        <div class="wf-step">
+          <div class="wf-step-icon">🔍</div>
+          <div class="wf-step-label">Self-Test</div>
+          <div class="wf-step-sub">Computer Use</div>
+        </div>
+        <div class="wf-arrow">→</div>
+        <div class="wf-step">
+          <div class="wf-step-icon">✅</div>
+          <div class="wf-step-label">Review & Merge</div>
+          <div class="wf-step-sub">In Devin Desktop</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 4 — What Devin Does -->
+    <div class="slide" data-duration="7000">
+      <div class="eyebrow">What Devin Does</div>
+      <h2>An Engineer That <span class="gradient-text">Never Sleeps</span></h2>
+      <p class="subtitle">
+        Devin handles the work that buries your team. Infinite scale. 24/7. Zero fatigue.
+      </p>
+      <div class="use-cases">
+        <div class="pill">🔄 Framework & language migrations</div>
+        <div class="pill">🛡️ Security vulnerability resolution</div>
+        <div class="pill">🧪 Automated test generation</div>
+        <div class="pill">🏗️ Brownfield feature development</div>
+        <div class="pill">📝 PR review & code analysis</div>
+        <div class="pill">☁️ Cloud & app modernization</div>
+        <div class="pill">📊 Data analysis & QA</div>
+        <div class="pill">📚 Documentation generation</div>
+      </div>
+    </div>
+
+    <!-- SLIDE 5 — Auto-Triage -->
+    <div class="slide" data-duration="9000">
+      <div class="eyebrow">Devin Automations</div>
+      <h2>Introducing <span class="gradient-text">Auto-Triage</span></h2>
+      <p class="subtitle">
+        Devin monitors for bugs, alerts, and incidents. When something breaks, Devin responds immediately, investigates with your tools, connects related reports, and opens fixes.
+      </p>
+      <div class="surface-grid" style="margin-top:2.5rem;">
+        <div class="surface-card">
+          <div class="surface-icon">🔍</div>
+          <div class="surface-title" style="color:var(--accent)">Investigate Instantly</div>
+          <div class="surface-desc">Devin responds to Slack, Linear, GitHub, and webhooks. Uses observability tools, issue trackers, and your codebase to investigate immediately.</div>
+        </div>
+        <div class="surface-card">
+          <div class="surface-icon">🧠</div>
+          <div class="surface-title" style="color:var(--accent2)">Learns From History</div>
+          <div class="surface-desc">Devin builds long-running context of prior investigations and recurring issues. Each incident makes future investigations smarter and faster.</div>
+        </div>
+        <div class="surface-card">
+          <div class="surface-icon">🛡️</div>
+          <div class="surface-title" style="color:var(--gold)">Secure By Design</div>
+          <div class="surface-desc">Runs in network-sandboxed environments with protections against prompt injection and data exfiltration. Safe on untrusted inputs.</div>
+        </div>
+      </div>
+      <div class="integrations" style="margin-top:2.5rem;">
+        <div class="integration-badge"><span>⚡</span> Available now in Devin Automations</div>
+      </div>
+    </div>
+
+    <!-- SLIDE 6 — Trusted By -->
+    <div class="slide" data-duration="9000">
+      <div class="eyebrow">Trusted Worldwide</div>
+      <h2>Trusted by the Largest <span class="gradient-text">Tier 1 Financial Institutions</span></h2>
+      <p class="subtitle">
+        The world's most demanding financial services organisations run Cognition in production.
+      </p>
+      <div class="logo-showcase">
+
+        <!-- Goldman Sachs -->
+        <div class="logo-cell">
+          <img src="logos/goldman-sachs.svg" alt="Goldman Sachs" />
+        </div>
+
+        <!-- Santander -->
+        <div class="logo-cell">
+          <img src="logos/santander.svg" alt="Santander" />
+        </div>
+
+        <!-- Wells Fargo -->
+        <div class="logo-cell">
+          <img src="logos/wells-fargo.svg" alt="Wells Fargo" />
+        </div>
+
+        <!-- Itaú -->
+        <div class="logo-cell">
+          <img src="logos/itau.png" alt="Itaú" />
+        </div>
+
+        <!-- Nubank -->
+        <div class="logo-cell">
+          <img src="logos/nubank.svg" alt="Nubank" />
+        </div>
+
+        <!-- American Express -->
+        <div class="logo-cell">
+          <img src="logos/amex.svg" alt="American Express" />
+        </div>
+
+      </div>
+    </div>
+
+    <!-- SLIDE 7 — CTA -->
+    <div class="slide" data-duration="7000">
+      <div class="hero-logo-wrap">
+        <div class="hero-logo-glow"></div>
+        <img src="cognition-logo.jpg" alt="Cognition" class="hero-logo" />
+        <div class="hero-logo-ring"></div>
+      </div>
+      <div class="eyebrow">See It In Action</div>
+      <h1>Ready to <span class="gradient-text">10× Your Engineering?</span></h1>
+      <p class="subtitle">
+        Talk to our team right here at the stand. Watch Devin build, test, and ship real code, live.
+      </p>
+      <div class="cta-banner">
+        <span>👋</span> Come say hello. Live demo running now.
+      </div>
+      <div class="integrations" style="margin-top:2rem;">
+        <div class="integration-badge"><span>🌐</span> cognition.ai</div>
+        <div class="integration-badge"><span>🛠️</span> devin.ai</div>
+        <div class="integration-badge"><span>🏄</span> windsurf.com</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom bar -->
+  <div class="bottom-bar">
+    <div class="bottom-left">cognition.ai &nbsp;·&nbsp; devin.ai &nbsp;·&nbsp; windsurf.com</div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+  </div>
+
+  <script>
+    const slides = document.querySelectorAll('.slide');
+    const dotsContainer = document.getElementById('navDots');
+    const progressFill = document.getElementById('progressFill');
+    let current = 0;
+    let timer = null;
+    let progressTimer = null;
+
+    // Create nav dots
+    slides.forEach((_, i) => {
+      const dot = document.createElement('div');
+      dot.className = 'nav-dot' + (i === 0 ? ' active' : '');
+      dot.addEventListener('click', () => goTo(i));
+      dotsContainer.appendChild(dot);
+    });
+
+    function goTo(index) {
+      slides[current].classList.remove('active');
+      dotsContainer.children[current].classList.remove('active');
+
+      current = index;
+      slides[current].classList.add('active');
+      dotsContainer.children[current].classList.add('active');
+
+      startProgress();
+    }
+
+    function next() {
+      goTo((current + 1) % slides.length);
+    }
+
+    function startProgress() {
+      clearTimeout(timer);
+      clearInterval(progressTimer);
+
+      const duration = parseInt(slides[current].dataset.duration) || 7000;
+      const startTime = Date.now();
+
+      progressFill.style.transition = 'none';
+      progressFill.style.width = '0%';
+
+      requestAnimationFrame(() => {
+        progressTimer = setInterval(() => {
+          const elapsed = Date.now() - startTime;
+          const pct = Math.min((elapsed / duration) * 100, 100);
+          progressFill.style.transition = 'none';
+          progressFill.style.width = pct + '%';
+        }, 30);
+      });
+
+      timer = setTimeout(() => {
+        clearInterval(progressTimer);
+        next();
+      }, duration);
+    }
+
+    // Keyboard nav for demo control
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); goTo((current - 1 + slides.length) % slides.length); }
+    });
+
+    // Start
+    goTo(0);
+  </script>
+</body>
+</html>
